@@ -79,6 +79,8 @@ POST /fixed-offers/{offerId}/preview
 ```
 Returns `tenorDays`, `startDate`, `maturityDate`, `expectedInterest`, `maturityValue`, `interestRatePercent`, `interestCalculationMethod`.
 
+**Label mapping (per product decision, 15 Jul 2026):** the **"Expected Return"** label binds to `expectedInterest` — the **interest only**. `maturityValue` (principal + interest) is the "Maturity Value / Total payout" figure. Never show `maturityValue` under "Expected Return".
+
 **Invest**
 ```json
 POST /fixed-offers/{offerId}/invest

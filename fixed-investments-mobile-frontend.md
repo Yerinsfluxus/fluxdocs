@@ -112,6 +112,15 @@ POST {prefix}/fixed-offers/{offerId}/preview
 ```
 Preview also validates (amount range, balance, offer open) — so its error messages (§5) can be shown inline under the amount field before the user ever hits confirm.
 
+**Label mapping (per product decision, 15 Jul 2026) — don't mix these up:**
+
+| UI label in the design | API field | Value |
+|---|---|---|
+| **Expected Return** | `expectedInterest` | the **interest ONLY** (e.g. ₦3,082.19) |
+| Maturity Value / Total payout | `maturityValue` | principal + interest (e.g. ₦103,082.19) |
+
+"Expected Return" must never show `maturityValue` — a customer investing ₦100,000 should see an expected return of ₦3,082.19, not ₦103,082.19.
+
 ### 4.4 Invest (place the investment)
 ```
 POST {prefix}/fixed-offers/{offerId}/invest
