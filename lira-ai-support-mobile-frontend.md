@@ -165,6 +165,8 @@ Put a small debug banner in internal builds. **If a staging build ever reports `
 
 Do not show this banner in release builds.
 
+**Naming note.** The Lira dashboard calls these environments **Sandbox** and **Production**. The API still returns `"test"` and `"live"`, and the key prefixes are still `lira_sk_test_` / `lira_sk_live_`. Same two environments, two vocabularies — don't go looking for a "test" toggle in the dashboard. Code against the API values.
+
 ---
 
 ## 8. Things that will bite you
@@ -211,11 +213,73 @@ Send these back to me rather than guessing:
 
 ---
 
-## 12. Reference links
+## 12. Voice calls — optional, later
+
+> **Currently disabled on our workspace.** I tested it: the voice socket closes immediately with `4004 Voice not enabled`. Someone has to switch it on in the Lira dashboard (Settings → Support → Channels → Voice) before any of this works. **Don't start building until I confirm it's on.**
+
+The same session you already mint also opens a voice call — a mic button, streaming audio, the AI answering out loud, grounded in the same knowledge base. **No backend change needed**, no new endpoint, no extra credential.
+
+### Connecting
+
+A *separate* socket from the chat one, reusing the same `token` from `/support/session`:
+
+```
+wss://api.creovine.com/lira/v1/support/chat/voice/{orgId}?sessionToken=<token>
+```
+
+You'll need `orgId` for this URL — it isn't in the session response today. Ask me and I'll add it rather than hardcoding it.
+
+### Audio format
+
+Capture and playback run at **different sample rates**. Getting this wrong produces audio that sounds chipmunked or slowed, which is a confusing thing to debug.
+
+| Direction | Format |
+|---|---|
+| Mic → Lira | PCM **16 kHz**, 16-bit signed, mono, little-endian |
+| Lira → app | PCM **24 kHz**, 16-bit signed, mono, little-endian |
+
+Send continuously in small chunks of roughly 20–100 ms. Do not buffer a whole utterance and send it in one go — it breaks interruption handling and makes the call feel dead.
+
+Platform capture:
+
+- **iOS** — `AVAudioEngine` with an `AVAudioFormat` of 16 kHz, 1 channel, Int16
+- **Android** — `AudioRecord` at 16 kHz, `ENCODING_PCM_16BIT`, mono, `VOICE_COMMUNICATION` source
+- **Flutter / React Native** — any mic-stream package yielding raw PCM16 frames
+
+### Events
+
+App → Lira: raw binary PCM frames for mic audio, plus these JSON control frames:
+
+```json
+{ "action": "confirm_response", "action_id": "…", "approved": true }
+{ "action": "end_call" }
+```
+
+Note these use `action`, not `type` like the chat socket. Easy to get wrong.
+
+Lira → app:
+
+| Event | What to do |
+|---|---|
+| `call_started` | Call is live. Carries `session_id`, `logical_call_id`, `conversation_id`. |
+| `transcript` | Live captions, `{ role, text }`. Render if you want on-screen text. |
+| `interruption` | The user talked over the AI. **Stop playback immediately** — this is what makes it feel like a conversation instead of a recording. |
+| `confirm` | Approval needed before an action. Reply with `confirm_response`. |
+| `call_ended` | Tear down audio and UI. |
+| `error` | Call failed. |
+
+### Why it matters for the inbox
+
+A call **continues the customer's existing conversation** rather than starting a new one. Someone who chats in the morning and calls in the afternoon is one thread for our support team, not two disconnected records. So don't create a separate "call history" surface in the app — it's the same conversation.
+
+---
+
+## 13. Reference links
 
 | What | Link |
 |---|---|
 | Mobile frontend guide (the one for you) | https://docs.liraintelligence.com/platform/customer-support/mobile-frontend |
+| Voice on mobile | https://docs.liraintelligence.com/platform/customer-support/mobile-frontend#voice |
 | Test vs live mode — explains the `mode` field | https://docs.liraintelligence.com/platform/customer-support/test-and-live-mode |
 | SDKs | https://docs.liraintelligence.com/platform/customer-support/sdks |
 | REST API reference | https://docs.liraintelligence.com/platform/customer-support/api-reference |
