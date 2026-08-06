@@ -7,6 +7,10 @@
 
 Everything the app needs to build the in-app support chat screen. The backend side is done and deployed.
 
+**Vendor documentation:** https://docs.liraintelligence.com/platform/customer-support/mobile-frontend
+
+Read this doc first. The vendor guide is useful background, but where the two disagree, **this one wins** — it's written against our deployed backend and the protocol the service actually speaks. In particular: ignore their backend/session-minting page entirely (that's ours, and it's done), and note that their code samples have had gaps we've already hit and reported.
+
 ---
 
 ## How it works in one paragraph
@@ -204,3 +208,19 @@ Send these back to me rather than guessing:
 1. Do you want the chat entered from a floating button, the profile/help screen, or both?
 2. Should the support screen be reachable when signed out? Right now it can't be — the endpoint needs a JWT. If we want anonymous pre-login support that's a separate piece of work.
 3. Do you want unread-message badging when a human replies after the user leaves the screen? That needs push, which is extra work on both sides.
+
+---
+
+## 12. Reference links
+
+| What | Link |
+|---|---|
+| Mobile frontend guide (the one for you) | https://docs.liraintelligence.com/platform/customer-support/mobile-frontend |
+| Test vs live mode — explains the `mode` field | https://docs.liraintelligence.com/platform/customer-support/test-and-live-mode |
+| SDKs | https://docs.liraintelligence.com/platform/customer-support/sdks |
+| REST API reference | https://docs.liraintelligence.com/platform/customer-support/api-reference |
+| Troubleshooting | https://docs.liraintelligence.com/platform/customer-support/integration-guides/troubleshooting |
+
+Two pages you can safely skip: **mobile-backend** and **widget**. The first is the session-minting endpoint, which is ours and already built. The second is the web chat widget for the corporate portal — that's Sarah's, and it works completely differently (script tag and publishable key, no WebSocket).
+
+Anything the vendor docs don't answer, ask me rather than the vendor — several of their pages have been corrected off the back of our integration and may still be behind.
