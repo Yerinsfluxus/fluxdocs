@@ -9,6 +9,29 @@
 
 ---
 
+<a id="top"></a>
+
+## Table of Contents
+
+- [0. How to use this in the meeting](#0-how-to-use-this-in-the-meeting)
+- [1. Scope and the Fluxus–Riverly boundary](#1-scope-and-the-fluxusriverly-boundary)
+- [2. Team and custodian roster](#2-team-and-custodian-roster)
+- [3. Information Asset Register](#3-information-asset-register)
+  - [3A. Applications we are building](#3a-applications-we-are-building-owned-by-fluxus-hosted-for-riverly)
+  - [3B. Infrastructure & platform assets](#3b-infrastructure--platform-assets-fluxus-operated-aws)
+  - [3C. Data assets](#3c-data-assets-what-we-hold-about-people)
+  - [3D. Third-party services / sub-processors](#3d-third-party-services--sub-processors-external-software-we-use)
+  - [3E. Development & operational tooling](#3e-development--operational-tooling)
+- [4. Data classification scheme](#4-data-classification-scheme-say-this-if-asked-how-do-you-classify-data)
+- [5. Key data flows](#5-key-data-flows-one-line-each-for-the-how-does-data-move-question)
+- [6. Risk Register](#6-risk-register)
+- [7. Current security posture](#7-current-security-posture-lead-with-this--what-we-already-do)
+- [8. Prioritised mitigation roadmap](#8-prioritised-mitigation-roadmap-the-what-will-you-do-about-it-answer)
+- [9. Meeting Q&A prep](#9-meeting-qa-prep--likely-questions-and-crisp-answers)
+- [10. Before the meeting — verify these](#10-before-the-meeting--verify-these-dont-state-as-fact-until-checked)
+
+---
+
 ## 0. How to use this in the meeting
 
 The consultant asked for four things. This document answers each, in order:
@@ -16,12 +39,15 @@ The consultant asked for four things. This document answers each, in order:
 1. **Information assets** — the software/applications we use and are building → [§3](#3-information-asset-register)
 2. **Custodians** — who owns and is accountable for each asset → [§3](#3-information-asset-register) + [§2](#2-team-and-custodian-roster)
 3. **Associated risks** → [§6 Risk Register](#6-risk-register)
-4. **Advice on mitigation** → [§6 Risk Register](#6-risk-register) (per-risk) + [§8 Mitigation roadmap](#8-prioritised-mitigation-roadmap)
+4. **Advice on mitigation** → [§6 Risk Register](#6-risk-register) (per-risk) + [§8 Mitigation roadmap](#8-prioritised-mitigation-roadmap-the-what-will-you-do-about-it-answer)
 
 Two ground rules for how you present it:
 
 - **Be candid about risk.** A risk assessment is *supposed* to surface risks. Naming them, with a mitigation and an owner, is what a mature vendor looks like — not weakness. We already run an internal security audit and just closed a batch of cloud gaps (15 Jul); lead with that posture.
 - **Don't over-claim.** Items marked **⚠️ confirm** below are things to verify before stating as fact. Don't assert a control is in place if it isn't — the consultant will ask for evidence.
+
+[↑ Back to top](#top)
+
 
 ---
 
@@ -32,6 +58,9 @@ Two ground rules for how you present it:
 **What is in scope for this assessment:** the applications Fluxus builds (backend, mobile, web), the AWS cloud environment we operate, the customer/KYC data we process, the third-party providers we integrate, and our development/operations tooling.
 
 **What sits with Riverly / third parties (note the boundary):** the CBN licensing and regulatory registration, the commercial relationships with banking-rail providers, and end-customer conduct. Fluxus is effectively a **data processor** operating on the platform; several named providers below are **sub-processors**.
+
+[↑ Back to top](#top)
+
 
 ---
 
@@ -47,6 +76,9 @@ Two ground rules for how you present it:
 | Milluher | Landing-page contributor | `Milluher` | Landing page (secondary) — **⚠️ confirm role** |
 
 > **Key-person / bus-factor note:** most assets have a *single* primary custodian (backend = Yerins, mobile = Tolu, web = Sarah). This is normal for our size but is itself a risk — see [R-11](#6-risk-register).
+
+[↑ Back to top](#top)
+
 
 ---
 
@@ -115,6 +147,9 @@ Classification key: **Critical** (customer funds / regulated PII / signing keys)
 | O2 | Dependabot / gitleaks | Dependency + secret scanning | Yerins | On PRs + weekly |
 | O3 | Local developer machines | Hold source, AWS profiles, dev secrets | Each engineer | **⚠️ endpoint policy to confirm ([R-10](#6-risk-register))** |
 
+[↑ Back to top](#top)
+
+
 ---
 
 ## 4. Data classification scheme (say this if asked "how do you classify data")
@@ -126,6 +161,9 @@ Classification key: **Critical** (customer funds / regulated PII / signing keys)
 | **Medium** | Internal config, non-secret env values, ops runbooks | Internal-only |
 | **Low** | Marketing/landing content | Public |
 
+[↑ Back to top](#top)
+
+
 ---
 
 ## 5. Key data flows (one-line each, for the "how does data move" question)
@@ -136,6 +174,9 @@ Classification key: **Critical** (customer funds / regulated PII / signing keys)
 - **OTP:** Backend → Sendchamp (SMS/WhatsApp); code stored BCrypt-hashed in Redis.
 - **Admin ops:** Admin dashboard (Vercel) → Backend admin endpoints (JWT RBAC; some legacy shared-key — [R-04](#6-risk-register)).
 - **Secrets:** never in code → AWS Secrets Manager → injected into ECS at runtime.
+
+[↑ Back to top](#top)
+
 
 ---
 
@@ -161,6 +202,9 @@ Likelihood (L) and Impact (I): H/M/L. "Residual" = risk remaining *after* curren
 | **R-14** | **Mobile app client-side risk** — token/biometric storage, rooted devices | M | M | Biometric secret device-bound + hashed | **Medium** | Secure storage, root/jailbreak detection, cert pinning (Tolu) |
 | **R-15** | **Business continuity / incident response** — no formal IR or breach-notification playbook | M | M | Alerting now live (15 Jul); rotation runbook exists | **Medium** | Write IR plan + 72h breach-notification playbook (Femi/Yerins) |
 
+[↑ Back to top](#top)
+
+
 ---
 
 ## 7. Current security posture (lead with this — what we already do)
@@ -177,6 +221,9 @@ Likelihood (L) and Impact (I): H/M/L. "Residual" = risk remaining *after* curren
 - Write-side PII log redaction implemented (pending deploy).
 
 **Reference documents (we can share under NDA):** internal security audit (OWASP-mapped), ISO 27001 controls inventory, cloud logging/alerting plan, JWT-rotation runbook, environment/credentials matrix.
+
+[↑ Back to top](#top)
+
 
 ---
 
@@ -196,6 +243,9 @@ Likelihood (L) and Impact (I): H/M/L. "Residual" = risk remaining *after* curren
 7. External penetration test ([R-08](#6-risk-register)).
 8. NDPR retention/erasure + incident-response & breach-notification playbooks ([R-09](#6-risk-register), [R-15](#6-risk-register)).
 9. Separate signing keys / RS256 ([R-06](#6-risk-register)); per-env provider keys ([R-13](#6-risk-register)); DR documentation ([R-12](#6-risk-register)).
+
+[↑ Back to top](#top)
+
 
 ---
 
@@ -225,6 +275,9 @@ Likelihood (L) and Impact (I): H/M/L. "Residual" = risk remaining *after* curren
 **"Do you have data-processing agreements with your providers?"**
 → **⚠️ confirm before answering.** If we don't have signed DPAs with each sub-processor, say "we're formalising DPAs with each provider as part of this programme" — don't claim signed agreements that don't exist.
 
+[↑ Back to top](#top)
+
+
 ---
 
 ## 10. Before the meeting — verify these (don't state as fact until checked)
@@ -235,6 +288,10 @@ Likelihood (L) and Impact (I): H/M/L. "Residual" = risk remaining *after* curren
 - **⚠️ Milluher's role** on the landing page.
 - **⚠️ MFA status** on AWS IAM users and GitHub org.
 - **⚠️ Whether any DPA/retention policy already exists** on Riverly's side that you can reference.
+
+---
+
+[↑ Back to top](#top)
 
 ---
 
