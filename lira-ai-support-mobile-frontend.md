@@ -107,7 +107,7 @@ Every inbound frame is JSON with a `type`. **Ignore types you don't recognise** 
 |---|---|
 | `welcome` | Render `body` as the first agent message. |
 | `reply_start` | Agent is starting a reply. Create an empty bubble, keyed on `message_id`. |
-| `reply_chunk` | Append `body` to the bubble with the matching `message_id`. This is the typing effect. |
+| `reply_chunk` | Append `body` to the bubble with the matching `message_id`. Carries the same id as `reply_start`. In practice you usually get **one** chunk with the whole reply — see §4.3. |
 | `reply_end` | Reply complete. Stop the animation on that bubble. |
 | `reply` | A complete reply in one frame, not streamed. Render as a whole message. |
 | `typing` | Agent/AI is composing. Show your typing indicator. |
@@ -197,10 +197,13 @@ If the user skips rating, send a bare `end` with no body.
 `reply_start`, `reply_end` and `history` all carry the **same** persisted id for a message:
 
 ```
-reply_start   message_id = msg-36ca0015-5e7a-45b0-a4ff-08e8c02d0c54
-reply_end     message_id = msg-36ca0015-5e7a-45b0-a4ff-08e8c02d0c54
-history       id         = msg-36ca0015-5e7a-45b0-a4ff-08e8c02d0c54
+reply_start   message_id = msg-48f71b98-5440-490e-a143-ae4fc0f5e406
+reply_chunk   message_id = msg-48f71b98-5440-490e-a143-ae4fc0f5e406   ← chunks too
+reply_end     message_id = msg-48f71b98-5440-490e-a143-ae4fc0f5e406
+history       id         = msg-48f71b98-5440-490e-a143-ae4fc0f5e406
 ```
+
+**There is no real token-by-token streaming.** The reply is buffered server-side and sent in a burst — a measured reply of 446 characters arrived as a single `reply_chunk`. Still handle multiple chunks (append, don't overwrite), but **if you want a typewriter effect you have to animate it yourself** from the text you receive. Waiting for it to arrive progressively means the bubble sits empty and then snaps to full text.
 
 So key your bubble on `message_id` at `reply_start` and de-duplicate on identity when `history` arrives. **Never match on body text.**
 
