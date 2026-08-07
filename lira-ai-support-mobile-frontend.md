@@ -95,6 +95,7 @@ Other things you can send:
 | `typing` | User is typing. Shows an indicator to human agents in the Lira inbox. Optional but nice. |
 | `end` | **Resolves the conversation** — it means "the customer is finished", not "the socket is closing". Send ONLY when the user explicitly ends the chat. To leave the screen, just close the socket. See §4.2. Optional CSAT score 1–5 in `body`. |
 | `confirm_response` | Reply to a confirmation card. Include `pending_id` from the card and `approved: true \| false`. |
+| `rate` | **Rate the conversation without ending it** — `{"type":"rate","score":5}`. Score 1–5. The thread stays open and the customer keeps chatting. Use this, not `end`. |
 | `step_up_response` | Reply to a step-up (re-auth) request. Not used yet — see §7. |
 
 ---
@@ -116,7 +117,8 @@ Every inbound frame is JSON with a `type`. **Ignore types you don't recognise** 
 | `card` | Structured card — see §5. |
 | `escalated` | Handed to a human. Tell the user someone is joining. |
 | `action_result` | Internal plumbing (e.g. a knowledge-base lookup). Lira's own widget ignores it. **Ignore it** unless you deliberately want to show what the AI is doing mid-turn. |
-| `error` | Something went wrong. `body` holds the message. |
+| `rated` | Your `rate` succeeded — `{conv_id, score, status}`. Mark the widget as rated. |
+| `error` | Something went wrong. `body` holds the message, and `code` a machine-readable reason (e.g. `CSAT_ALREADY_RECORDED`, `INVALID_CSAT_SCORE`). |
 
 **Group streaming frames by `message_id`.** Do not assume only one reply streams at a time.
 
@@ -181,16 +183,27 @@ Show something like *"Your last chat was resolved by our team"* with a tap to re
 
 #### Ratings (CSAT)
 
-A score in `end`'s `body` is stored on the conversation for the support team. It is not echoed back — send and forget.
-
-It must be a whole number **1–5**. Anything else now returns an error frame and the conversation still resolves without a rating:
+**Rate with the `rate` frame, not `end`.** Rating no longer has to end the conversation:
 
 ```json
-{ "type": "error", "code": "INVALID_CSAT_SCORE",
-  "message": "CSAT score must be a whole number from 1 to 5. Received \"9\" — the conversation was ended without a rating." }
+→ { "type": "rate", "score": 5 }
+← { "type": "rated", "conv_id": "conv-9d47fda3-…", "score": 5, "status": "open" }
 ```
 
-If the user skips rating, send a bare `end` with no body.
+The conversation keeps its status and the customer carries on in the same thread. Verified: after rating, status stayed `open` and the next message was answered normally.
+
+**One rating per conversation.** A second attempt returns an error rather than failing quietly, so you can flip the widget to "rated":
+
+```json
+{ "type": "error", "code": "CSAT_ALREADY_RECORDED", "message": "This conversation has already been rated." }
+{ "type": "error", "code": "INVALID_CSAT_SCORE",    "message": "CSAT score must be a whole number from 1 to 5. Received \"9\"." }
+```
+
+Score must be a whole number 1–5.
+
+`end` still accepts an optional score in `body` for backwards compatibility, but **don't use it** — it resolves the conversation as a side effect. That's what made an earlier rating widget close threads customers hadn't finished with.
+
+The rating isn't echoed back anywhere else; it's for the support team.
 
 ### 4.3 Message ids are stable — key on `message_id`
 
