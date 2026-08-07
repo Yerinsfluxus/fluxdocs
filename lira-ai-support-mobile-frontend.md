@@ -114,9 +114,25 @@ Every inbound frame is JSON with a `type`. **Ignore types you don't recognise** 
 | `history` | Prior messages in `messages[]`, each with `id`, `role`, `body`, `timestamp`, and sometimes `sender_name` / `sender_avatar`. Hydrate the thread. This is what makes history follow the user across devices. |
 | `card` | Structured card — see §5. |
 | `escalated` | Handed to a human. Tell the user someone is joining. |
+| `action_result` | Emitted when the agent completed an action on the customer's behalf. Safe to ignore for now — nothing in Riverly triggers actions yet. |
 | `error` | Something went wrong. `body` holds the message. |
 
 **Group streaming frames by `message_id`.** Do not assume only one reply streams at a time.
+
+### Streamed ids and history ids are different — don't try to match them
+
+A live reply and the same message in `history` carry **different identifiers**. Verified against staging:
+
+```
+live stream   message_id = lira_1786108671984_1                    ← ephemeral, timestamp-based
+history       id         = msg-b7b087c8-1780-4b50-8839-599e51605a65 ← persisted UUID
+```
+
+So a message you rendered while streaming will reappear from `history` under an id you've never seen. Matching them up is not possible today.
+
+**Treat `history` as authoritative and rebuild the thread from it**, rather than merging it into what you already have by id. Merging by id produces duplicate bubbles; merging by body text is fragile.
+
+This matters because `history` arrives more often than you'd expect — it's sent on connect, and you reconnect whenever a session expires or the socket drops. Reported to Lira; if they align the ids this section goes away and merging becomes safe.
 
 ---
 
