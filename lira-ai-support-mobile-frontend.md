@@ -92,7 +92,7 @@ Other things you can send:
 |---|---|
 | `message` | A user message. `body` is the text. |
 | `typing` | User is typing. Shows an indicator to human agents in the Lira inbox. Optional but nice. |
-| `end` | Close the conversation. Send when the user explicitly ends the chat. |
+| `end` | **Closes the conversation.** Send ONLY on an explicit user action to end the chat — never on screen dismiss or backgrounding, or history is lost next visit. See §4.2. May carry a CSAT score 1–5 in `body`. |
 | `confirm_response` | Reply to a confirmation card. Include `pending_id` from the card and `approved: true \| false`. |
 | `step_up_response` | Reply to a step-up (re-auth) request. Not used yet — see §7. |
 
@@ -111,13 +111,39 @@ Every inbound frame is JSON with a `type`. **Ignore types you don't recognise** 
 | `reply` | A complete reply in one frame, not streamed. Render as a whole message. |
 | `typing` | Agent/AI is composing. Show your typing indicator. |
 | `status` | Conversation state changed (`status` field). Useful for "connecting to an agent" banners. |
-| `history` | Prior messages in `messages[]`, each with `id`, `role`, `body`, `timestamp`, and sometimes `sender_name` / `sender_avatar`. Hydrate the thread. This is what makes history follow the user across devices. |
+| `history` | Prior messages in `messages[]`, each with `id`, `role`, `body`, `timestamp`, and sometimes `sender_name` / `sender_avatar`. Hydrate the thread. Carries the **open** conversation across devices — see §4.2. |
 | `card` | Structured card — see §5. |
 | `escalated` | Handed to a human. Tell the user someone is joining. |
 | `action_result` | Emitted when the agent completed an action on the customer's behalf. Safe to ignore for now — nothing in Riverly triggers actions yet. |
 | `error` | Something went wrong. `body` holds the message. |
 
 **Group streaming frames by `message_id`.** Do not assume only one reply streams at a time.
+
+### 4.2 History only resumes the OPEN conversation
+
+Correcting something I wrote earlier: history does **not** carry a customer's whole support history. On connect, the server looks for the customer's **open** conversation and hydrates that one. If there isn't one, you get a brand new empty thread.
+
+So a customer who chatted yesterday and returns today sees nothing — if yesterday's conversation was closed.
+
+**What closes a conversation: you sending `{"type":"end"}`.** Send it *only* when the user explicitly ends the chat — a "Close chat" or "End conversation" action. **Do not send it when the screen is dismissed, popped, or backgrounded.** If you do, every visit closes its own thread and no one ever sees prior history.
+
+Two things you can use:
+
+**Resume a specific conversation** — add `convId` to the WebSocket URL:
+
+```
+wss://.../support/chat/ws/{orgId}?sessionToken=...&convId=conv-1be79430-...
+```
+
+This works even for a **closed** conversation — the resume path checks the customer, channel and environment but not status. So keep the last `conv_id` (it arrives on `status` frames) and pass it on reconnect if you want continuity.
+
+**List past conversations** — for a proper "previous chats" screen:
+
+```
+GET https://api.creovine.com/lira/v1/support/chat/conversations/{orgId}?sessionToken=<token>
+```
+
+Use the `token` from `/api/v1/support/session`. Returns conversations with `conv_id`, `status` and `updated_at`. Verified working. Pair it with `convId` above to let a user reopen an old thread.
 
 ### Streamed ids and history ids are different — don't try to match them
 
