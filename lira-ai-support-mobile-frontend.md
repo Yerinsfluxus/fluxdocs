@@ -3,7 +3,8 @@
 **Last updated:** 2026-08-06
 **Owner:** Yerins
 **Audience:** Mobile (Personal, SME, Corporate)
-**Backend status:** live on staging
+**Backend status:** live on staging and production
+**Status:** final — every open question with Lira is closed. Build against this.
 
 Everything the app needs to build the in-app support chat screen. The backend side is done and deployed.
 
@@ -92,7 +93,7 @@ Other things you can send:
 |---|---|
 | `message` | A user message. `body` is the text. |
 | `typing` | User is typing. Shows an indicator to human agents in the Lira inbox. Optional but nice. |
-| `end` | **Closes the conversation.** Send ONLY on an explicit user action to end the chat — never on screen dismiss or backgrounding, or history is lost next visit. See §4.2. May carry a CSAT score 1–5 in `body`. |
+| `end` | **Resolves the conversation** — it means "the customer is finished", not "the socket is closing". Send ONLY when the user explicitly ends the chat. To leave the screen, just close the socket. See §4.2. Optional CSAT score 1–5 in `body`. |
 | `confirm_response` | Reply to a confirmation card. Include `pending_id` from the card and `approved: true \| false`. |
 | `step_up_response` | Reply to a step-up (re-auth) request. Not used yet — see §7. |
 
@@ -110,59 +111,100 @@ Every inbound frame is JSON with a `type`. **Ignore types you don't recognise** 
 | `reply_end` | Reply complete. Stop the animation on that bubble. |
 | `reply` | A complete reply in one frame, not streamed. Render as a whole message. |
 | `typing` | Agent/AI is composing. Show your typing indicator. |
-| `status` | Conversation state changed (`status` field). Useful for "connecting to an agent" banners. |
+| `status` | Conversation state changed. **This is how a human takeover ends** — `status: "resolved"` arrives the instant a teammate resolves the chat. Show `body`, disable the composer, offer "Start a new chat". Not optional. |
 | `history` | Prior messages in `messages[]`, each with `id`, `role`, `body`, `timestamp`, and sometimes `sender_name` / `sender_avatar`. Hydrate the thread. Carries the **open** conversation across devices — see §4.2. |
 | `card` | Structured card — see §5. |
 | `escalated` | Handed to a human. Tell the user someone is joining. |
-| `action_result` | Emitted when the agent completed an action on the customer's behalf. Safe to ignore for now — nothing in Riverly triggers actions yet. |
+| `action_result` | Internal plumbing (e.g. a knowledge-base lookup). Lira's own widget ignores it. **Ignore it** unless you deliberately want to show what the AI is doing mid-turn. |
 | `error` | Something went wrong. `body` holds the message. |
 
 **Group streaming frames by `message_id`.** Do not assume only one reply streams at a time.
 
-### 4.2 History only resumes the OPEN conversation
+### 4.2 Conversations, history, and how a chat ends
 
-Correcting something I wrote earlier: history does **not** carry a customer's whole support history. On connect, the server looks for the customer's **open** conversation and hydrates that one. If there isn't one, you get a brand new empty thread.
+A conversation is always in exactly one of four states. **There is no `closed` state** — that's a ticket status, not a conversation one.
 
-So a customer who chatted yesterday and returns today sees nothing — if yesterday's conversation was closed.
+| State | Set when |
+|---|---|
+| `open` | Created, or reopened from the inbox |
+| `pending` | An action chain stopped on a failure |
+| `escalated` | Handed to a human teammate |
+| `resolved` | Your app sent `end`, a voice call ended, or a teammate resolved it |
 
-**What closes a conversation: you sending `{"type":"end"}`.** Send it *only* when the user explicitly ends the chat — a "Close chat" or "End conversation" action. **Do not send it when the screen is dismissed, popped, or backgrounded.** If you do, every visit closes its own thread and no one ever sees prior history.
+On connect, an **open** conversation resumes automatically with its history. A **resolved** one does not — deliberately, so a settled question from weeks ago doesn't come back as stale context.
 
-Two things you can use:
+**Nothing resolves on inactivity. There is no timer.** If a customer's history disappears, something sent `end`.
 
-**Ratings (CSAT) are saved — keep sending them.** A score in the `end` frame's `body` is stored on the conversation (`csat_score`) for the support team. It is not echoed back to the app, so you can't read it again — send and forget.
+#### Don't send `end` on teardown
 
-The score must parse to an integer **1–5**. Anything else — `0`, `6`, `"good"`, empty — is **silently discarded**: the conversation still closes, no rating is recorded, and you get no error. So only send `end` with a body once the user has actually picked a rating; send a bare `end` if they skip it.
+`{"type":"end"}` means *"the customer is finished"*, not *"the socket is closing"*. To leave the chat screen — dismiss, background, network loss — **just close the socket**. Nothing needs to be sent, and the conversation stays open so the customer returns to it.
 
-**Resume a specific conversation** — add `convId` to the WebSocket URL:
+Send `end` only for an explicit "End chat" action. If you send it on teardown, every visit resolves its own thread and the next launch starts empty.
+
+#### Four behaviours you can build
+
+| You want | Do this |
+|---|---|
+| Continue where they left off | Connect normally — an open conversation resumes |
+| Show past threads | `GET /support/chat/conversations/{orgId}?sessionToken=<token>` |
+| Reopen a specific thread | add `&convId=<conv_id>` to the socket URL — works for resolved ones |
+| Always start fresh | add `&forceNewCase=true` |
+
+#### When a teammate resolves the chat
+
+Two cases, and you need both:
+
+**App open** — a `status` frame arrives the instant it happens:
+
+```json
+{ "type": "status", "status": "resolved",
+  "body": "This conversation has been resolved. Thanks for reaching out! Start a new chat if you need more help." }
+```
+
+Show `body`, disable the composer, offer "Start a new chat".
+
+**App closed** — the usual case, since teammates resolve after the customer has gone. There's no socket to push to, so the next `welcome` tells you:
+
+```json
+"previous_conversation": {
+  "conv_id": "conv-22482636-…",
+  "status": "resolved",
+  "resolved_at": "2026-08-07T14:14:28.555Z",
+  "resolution_type": "human",
+  "message_count": 4
+}
+```
+
+`resolution_type` is `human` when a teammate resolved it, `autonomous` when Lira or the customer did.
+
+Show something like *"Your last chat was resolved by our team"* with a tap to reopen via `&convId=`. A blank screen here reads to the customer as lost history — that's the case worth getting right.
+
+#### Ratings (CSAT)
+
+A score in `end`'s `body` is stored on the conversation for the support team. It is not echoed back — send and forget.
+
+It must be a whole number **1–5**. Anything else now returns an error frame and the conversation still resolves without a rating:
+
+```json
+{ "type": "error", "code": "INVALID_CSAT_SCORE",
+  "message": "CSAT score must be a whole number from 1 to 5. Received \"9\" — the conversation was ended without a rating." }
+```
+
+If the user skips rating, send a bare `end` with no body.
+
+### 4.3 Message ids are stable — key on `message_id`
+
+`reply_start`, `reply_end` and `history` all carry the **same** persisted id for a message:
 
 ```
-wss://.../support/chat/ws/{orgId}?sessionToken=...&convId=conv-1be79430-...
+reply_start   message_id = msg-36ca0015-5e7a-45b0-a4ff-08e8c02d0c54
+reply_end     message_id = msg-36ca0015-5e7a-45b0-a4ff-08e8c02d0c54
+history       id         = msg-36ca0015-5e7a-45b0-a4ff-08e8c02d0c54
 ```
 
-This works even for a **closed** conversation — the resume path checks the customer, channel and environment but not status. So keep the last `conv_id` (it arrives on `status` frames) and pass it on reconnect if you want continuity.
+So key your bubble on `message_id` at `reply_start` and de-duplicate on identity when `history` arrives. **Never match on body text.**
 
-**List past conversations** — for a proper "previous chats" screen:
-
-```
-GET https://api.creovine.com/lira/v1/support/chat/conversations/{orgId}?sessionToken=<token>
-```
-
-Use the `token` from `/api/v1/support/session`. Returns conversations with `conv_id`, `status` and `updated_at`. Verified working. Pair it with `convId` above to let a user reopen an old thread.
-
-### Streamed ids and history ids are different — don't try to match them
-
-A live reply and the same message in `history` carry **different identifiers**. Verified against staging:
-
-```
-live stream   message_id = lira_1786108671984_1                    ← ephemeral, timestamp-based
-history       id         = msg-b7b087c8-1780-4b50-8839-599e51605a65 ← persisted UUID
-```
-
-So a message you rendered while streaming will reappear from `history` under an id you've never seen. Matching them up is not possible today.
-
-**Treat `history` as authoritative and rebuild the thread from it**, rather than merging it into what you already have by id. Merging by id produces duplicate bubbles; merging by body text is fragile.
-
-This matters because `history` arrives more often than you'd expect — it's sent on connect, and you reconnect whenever a session expires or the socket drops. Reported to Lira; if they align the ids this section goes away and merging becomes safe.
+(If Lira's write ever fails, frames go out under an older ephemeral `lira_…` id so the answer still reaches the customer. Treat an unrecognised id as a new message rather than crashing.)
 
 ---
 
@@ -238,16 +280,20 @@ So: don't build UI that implies the AI can look up a transaction. It can't, yet.
 
 ## 10. Testing checklist
 
-- [ ] Cold open on the support screen shows the `welcome` message without the user typing
-- [ ] Replies stream in rather than appearing all at once
+- [ ] Cold open shows the `welcome` message without the user typing
+- [ ] Replies render; bubble keyed on `message_id` from `reply_start`
+- [ ] Reconnect mid-thread does **not** duplicate messages (ids now match — §4.3)
+- [ ] Leaving the chat screen does **not** send `end`; reopening still shows the thread
+- [ ] Explicit "End chat" sends `end`; a skipped rating sends no body
+- [ ] A rating outside 1–5 surfaces the `INVALID_CSAT_SCORE` error rather than failing silently
 - [ ] Killing wifi mid-chat and restoring it reconnects without losing the thread
-- [ ] Leaving the app backgrounded past one hour, then returning, still works
-- [ ] Signing in on a second device shows the same conversation history
-- [ ] A user with no email on file gets the `400` message, not a crash
+- [ ] Backgrounding past one hour, then returning, still works (session re-mint)
+- [ ] Signing in on a second device shows the same conversation
+- [ ] A teammate resolving while the app is open disables the composer via the `status` frame
+- [ ] A teammate resolving while the app is closed surfaces `previous_conversation` on next launch
+- [ ] User with no email on file gets the `400` message, not a crash
 - [ ] Debug banner reads `test` on staging builds
-- [ ] Unknown message type does not crash the screen
-
----
+- [ ] Unknown frame type does not crash the screen
 
 ## 11. Open questions
 
