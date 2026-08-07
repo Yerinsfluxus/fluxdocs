@@ -129,6 +129,10 @@ So a customer who chatted yesterday and returns today sees nothing — if yester
 
 Two things you can use:
 
+**Ratings (CSAT) are saved — keep sending them.** A score in the `end` frame's `body` is stored on the conversation (`csat_score`) for the support team. It is not echoed back to the app, so you can't read it again — send and forget.
+
+The score must parse to an integer **1–5**. Anything else — `0`, `6`, `"good"`, empty — is **silently discarded**: the conversation still closes, no rating is recorded, and you get no error. So only send `end` with a body once the user has actually picked a rating; send a bare `end` if they skip it.
+
 **Resume a specific conversation** — add `convId` to the WebSocket URL:
 
 ```
