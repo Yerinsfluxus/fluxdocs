@@ -1,16 +1,45 @@
 # Riverly mobile: what to add to the Lira chat
 
-Three things are missing in `lib/modules/support/`. The first one blocks
-sensitive actions from ever completing.
+Two parts. The first is live in your app today. The second is what the app will
+need once we build actions for your product, and is not worth doing before then.
 
 ---
 
-## 1. Handle the `step_up` frame
+# Part 1: fix now
 
-`support_controller.dart:1487` marks this "not used yet". It is used.
+## Handle the `action_result` frame
 
-Before Lira runs any action you have asked us to gate behind re-authentication,
-the server sends:
+Nothing in `lib/` references it. The server sends it after every tool the agent
+runs, which includes knowledge base lookups and ticket creation, not just
+account actions. Your workspace has recorded 17 of these, so the frame is
+arriving now and being dropped.
+
+```json
+{ "type": "action_result", "tool_name": "create_ticket", "ok": true, "label": "Ticket created" }
+```
+
+**Add:** render `label` as a system line in the thread, and a failure state when
+`ok` is `false`. Without it a customer approves something and gets no
+confirmation that it ran.
+
+---
+
+# Part 2: needed when we build your actions
+
+Lira can call your API during a chat, so a customer can ask about a loan
+repayment or a failed transfer and get a real answer, or an action carried out,
+inside the conversation. Nothing like that is switched on for you yet.
+
+Neither of the following can fire in your app today. Build them when we build
+the actions, not before.
+
+## Handle the `step_up` frame
+
+`support_controller.dart:1487` marks this "not used yet". That is accurate
+today: no tool currently enabled for you requires re-authentication. It becomes
+required for any action that moves money or changes an account.
+
+Before running such an action, the server sends:
 
 ```json
 {
@@ -23,11 +52,8 @@ the server sends:
 }
 ```
 
-Right now your app ignores it, so the customer asks for something that needs
-re-authentication, sees nothing happen, and the action never runs.
-
-**Add:** on `step_up`, re-authenticate the customer (PIN, biometric or OTP), get
-your backend to mint a step-up proof, then send back:
+**Add:** re-authenticate the customer (PIN, biometric or OTP), have your backend
+mint a step-up proof, then send back:
 
 ```json
 { "type": "step_up_response", "step_up_token": "..." }
@@ -35,29 +61,20 @@ your backend to mint a step-up proof, then send back:
 
 A valid token executes the action. If the customer cancels, send the same frame
 with no `step_up_token`: the server cancels the parked action and replies with
-an `error` frame, which is better than leaving it pending forever.
+an `error` frame, rather than leaving it pending.
 
-## 2. Handle the `action_result` frame
+Without this, the customer asks for the action, sees nothing happen, and it
+never runs.
 
-Nothing in `lib/` references it. The server sends it after every tool the agent
-executes:
+## Act on card buttons that are not confirmations
 
-```json
-{ "type": "action_result", "tool_name": "<the action>", "ok": true, "label": "Done" }
-```
-
-**Add:** render `label` as a system line in the thread, and show a failure state
-when `ok` is `false`. Without it the customer approves an action and gets no
-confirmation that it ran.
-
-## 3. Act on card buttons that are not confirmations
-
-`respondToCard` returns early unless `card.needsResponse` is true, so any button
-on a non-confirm card is drawn but does nothing when tapped.
+`respondToCard` returns early unless `card.needsResponse` is true. That is
+correct for confirm cards, which you already handle. Buttons on other cards are
+drawn but do nothing when tapped.
 
 **Add:** switch on `button.action` for those cards and handle the actions your
-app supports. If an action has no screen behind it in your app, do not render
-the button at all rather than showing a dead one.
+app supports. If an action has no screen behind it, do not render the button
+rather than showing a dead one.
 
 ---
 
