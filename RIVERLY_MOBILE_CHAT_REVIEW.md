@@ -9,22 +9,22 @@ sensitive actions from ever completing.
 
 `support_controller.dart:1487` marks this "not used yet". It is used.
 
-Before Lira runs a sensitive action (freeze a card, change a limit, issue a
-refund), the server sends:
+Before Lira runs any action you have asked us to gate behind re-authentication,
+the server sends:
 
 ```json
 {
   "type": "step_up",
   "pending_id": "pnd_...",
-  "tool_name": "freeze_card",
+  "tool_name": "<the action>",
   "title": "Confirm it's you",
-  "body": "Re-authenticate to freeze your card ending 4412.",
+  "body": "Re-authenticate to continue.",
   "arguments": { }
 }
 ```
 
-Right now your app ignores it, so the customer asks to freeze a card, sees
-nothing happen, and the action never runs.
+Right now your app ignores it, so the customer asks for something that needs
+re-authentication, sees nothing happen, and the action never runs.
 
 **Add:** on `step_up`, re-authenticate the customer (PIN, biometric or OTP), get
 your backend to mint a step-up proof, then send back:
@@ -43,7 +43,7 @@ Nothing in `lib/` references it. The server sends it after every tool the agent
 executes:
 
 ```json
-{ "type": "action_result", "tool_name": "freeze_card", "ok": true, "label": "Card frozen" }
+{ "type": "action_result", "tool_name": "<the action>", "ok": true, "label": "Done" }
 ```
 
 **Add:** render `label` as a system line in the thread, and show a failure state
