@@ -79,7 +79,7 @@ POST /fixed-offers/{offerId}/preview
 ```
 Returns `tenorDays`, `startDate`, `maturityDate`, `expectedInterest`, `maturityValue`, `interestRatePercent`, `interestCalculationMethod`.
 
-**Label mapping (per product decision, 15 Jul 2026):** the **"Expected Return"** label binds to `expectedInterest` — the **interest only**. `maturityValue` (principal + interest) is the "Maturity Value / Total payout" figure. Never show `maturityValue` under "Expected Return".
+**Label mapping (updated 15 Aug 2026):** "Expected Return" binds to `expectedInterest` (interest only). The preview also returns `withholdingTaxRatePercent`, `withholdingTaxAmount`, `interestPayable` (interest − WHT) and `netPayableAtMaturity` (principal + interest − WHT). **`netPayableAtMaturity` is what the account is actually credited** — use it for any "you will receive" figure, never `maturityValue`. Investment rows likewise carry `withholdingTaxAmount` and `netMaturityValue`. On placement the maker's identity email receives a confirmation with the Investment Offer Letter PDF attached (letterhead, terms, WHT breakdown).
 
 **Invest**
 ```json

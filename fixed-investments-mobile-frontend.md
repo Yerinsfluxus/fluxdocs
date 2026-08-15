@@ -112,14 +112,27 @@ POST {prefix}/fixed-offers/{offerId}/preview
 ```
 Preview also validates (amount range, balance, offer open) — so its error messages (§5) can be shown inline under the amount field before the user ever hits confirm.
 
-**Label mapping (per product decision, 15 Jul 2026) — don't mix these up:**
+**Withholding tax (added 15 Aug 2026):** interest income carries WHT (rate set per offer by admin, default 10% **of the interest**). The preview response now also returns:
+
+```json
+{
+  "withholdingTaxRatePercent": 10,
+  "withholdingTaxAmount": 308.22,
+  "interestPayable": 2773.97,        // expectedInterest − WHT
+  "netPayableAtMaturity": 102773.97  // what is ACTUALLY credited at maturity
+}
+```
+
+**Label mapping — don't mix these up:**
 
 | UI label in the design | API field | Value |
 |---|---|---|
-| **Expected Return** | `expectedInterest` | the **interest ONLY** (e.g. ₦3,082.19) |
-| Maturity Value / Total payout | `maturityValue` | principal + interest (e.g. ₦103,082.19) |
+| **Expected Return** | `expectedInterest` | the **interest ONLY**, before WHT |
+| WHT | `withholdingTaxAmount` | tax withheld on the interest |
+| Interest payable | `interestPayable` | interest − WHT |
+| **Payable at maturity** | `netPayableAtMaturity` | principal + interest − WHT — the amount the wallet actually receives |
 
-"Expected Return" must never show `maturityValue` — a customer investing ₦100,000 should see an expected return of ₦3,082.19, not ₦103,082.19.
+"Expected Return" must never show `maturityValue`, and any "you will receive" figure must be `netPayableAtMaturity` (net of tax), not `maturityValue`.
 
 ### 4.4 Invest (place the investment)
 ```
@@ -160,9 +173,12 @@ GET {prefix}/fixed                    (optional ?status=Active or ?status=Mature
   "debitTransactionReference": "FXI-a1b2c3d4e5f60718-DR",
   "payoutTransactionReference": null,
   "createdAt": "2026-07-14T10:22:00Z",
-  "maturedAt": null
+  "maturedAt": null,
+  "withholdingTaxAmount": 308.22,
+  "netMaturityValue": 102773.97
 }
 ```
+`netMaturityValue` (maturity value minus withholding tax) is what the wallet is actually credited at maturity — use it anywhere the UI says "you will receive".
 (Any `payoutAttempts` / `lastPayoutError` / `lastPayoutAttemptAt` fields are always `null` on customer endpoints — ignore them.)
 
 ### 4.6 Investment detail (with its transactions)
@@ -221,7 +237,7 @@ Render unknown status strings gracefully (plain text badge) — never crash on a
 ## 7. Automatic behaviors (no app work)
 
 - **Maturity is automatic.** Backend pays out on the maturity date; status flips to `Matured`. The app just re-fetches.
-- **Alerts are sent by the backend**: push + email on placement ("Debit Alert…") and on maturity ("Credit Alert…"). Nothing to implement.
+- **Alerts are sent by the backend**: a debit push on placement, plus a confirmation email ("Your Investment with Riverly Confirmed") carrying the customer's **Investment Offer Letter PDF** (principal, rate, tenor, WHT, net payable — on the official letterhead). On maturity: credit push + email with the net amount. Nothing to implement.
 - Wallet balance reflects the debit/credit immediately — refresh balance after a successful invest.
 - Ledger narrations in the general transaction history read `Investment: <name>` / `Investment matured: <name>`.
 
