@@ -1,9 +1,11 @@
-# In-App Terms & Conditions — Frontend Integration Guide
+# In-App Terms & Conditions + Privacy Policy — Frontend Integration Guide
 
 **Audience:** Tolu (Personal + Business apps); same contract applies to corporate web.
 **Backend status:** live on staging. Endpoints are identical on production once deployed.
 
-The product requirement, in one line: a **native, in-app terms screen** — like Google's — where the full terms text is rendered inside the app (no webview, no external link), the user must **scroll to the bottom before Accept unlocks**, and acceptance is recorded server-side as proof of consent.
+The product requirement, in one line: **native, in-app legal screens** — like Google's — where the full text is rendered inside the app (no webview, no external link), the user must **scroll to the bottom before Accept unlocks**, and acceptance is recorded server-side as proof of consent.
+
+There are **two documents**, each versioned and accepted independently through the same endpoints: **Terms & Conditions** and the **Privacy Policy** (`type`: `"Terms"` | `"Privacy"`). Same screen component, rendered twice — typically terms first, privacy second, during signup.
 
 ---
 
@@ -17,15 +19,15 @@ The product requirement, in one line: a **native, in-app terms screen** — like
 
 | Endpoint | Auth | Purpose |
 |---|---|---|
-| `GET /api/v1/terms` | **none** | Current terms text + version (signup shows this before the user has a token) |
-| `POST /api/v1/terms/accept` | Bearer | Record the caller's acceptance of a version |
-| `GET /api/v1/terms/acceptance` | Bearer | Has the caller accepted the latest version? |
+| `GET /api/v1/terms?type=Terms|Privacy` | **none** | Current document text + version (signup shows this before the user has a token). `type` defaults to `Terms`. |
+| `POST /api/v1/terms/accept` | Bearer | Record the caller's acceptance of a document version |
+| `GET /api/v1/terms/acceptance` | Bearer | Per-document status: has the caller accepted the latest version of each? |
 
 All standard envelope (`status` / `message` / `data`).
 
-### `GET /api/v1/terms`
+### `GET /api/v1/terms?type=Privacy`
 ```json
-{ "status": true, "data": { "version": 3, "content": "# Riverly Terms…", "publishedAt": "…" } }
+{ "status": true, "data": { "documentType": "Privacy", "version": 3, "content": "# Riverly Privacy Policy…", "publishedAt": "…" } }
 ```
 - `content` is **markdown** — render it natively (flutter_markdown or similar). Headings, bold, lists.
 - If no terms are published yet: `status: false`, `"No terms have been published yet."` → skip the screen entirely.
@@ -33,7 +35,8 @@ All standard envelope (`status` / `message` / `data`).
 
 ### `POST /api/v1/terms/accept`
 ```json
-{ "version": 3, "channel": "personal-app" }   // channel: "personal-app" | "business-app" | "corporate-web"
+{ "version": 3, "documentType": "Privacy", "channel": "personal-app" }
+// documentType: "Terms" (default) | "Privacy"; channel: "personal-app" | "business-app" | "corporate-web"
 ```
 - Send the **version the user actually read** (from the GET you rendered).
 - Idempotent — accepting the same version twice is harmless.
@@ -41,9 +44,12 @@ All standard envelope (`status` / `message` / `data`).
 
 ### `GET /api/v1/terms/acceptance`
 ```json
-{ "data": { "hasAcceptedLatest": false, "acceptedVersion": 2, "latestVersion": 3 } }
+{ "data": [
+  { "documentType": "Terms",   "hasAcceptedLatest": true,  "acceptedVersion": 3, "latestVersion": 3 },
+  { "documentType": "Privacy", "hasAcceptedLatest": false, "acceptedVersion": 1, "latestVersion": 2 }
+] }
 ```
-Call after login. `hasAcceptedLatest: false` → show the terms screen before letting them continue. (`true` also covers "nothing published yet" — never block on an empty state.)
+Call after login — one entry per document. Any entry with `hasAcceptedLatest: false` → show that document's screen before the app proceeds. (`true` also covers "nothing published yet" — never block on an empty state.)
 
 ## The screen (all apps)
 
@@ -67,4 +73,4 @@ Call after login. `hasAcceptedLatest: false` → show the terms screen before le
 
 ---
 
-*Admin side (FYI, not yours): versions are published via `POST /api/v1/admin/terms` (SuperAdmin). Publishing is intentionally immutable — corrections are a new version.*
+*Admin side (FYI, not yours): versions are published via `POST /api/v1/admin/terms` with `{ content, documentType }` (SuperAdmin). Publishing is intentionally immutable — corrections are a new version. Terms and Privacy version independently, so republishing one never re-prompts the other.*
