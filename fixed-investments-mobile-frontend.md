@@ -174,11 +174,12 @@ GET {prefix}/fixed                    (optional ?status=Active or ?status=Mature
   "payoutTransactionReference": null,
   "createdAt": "2026-07-14T10:22:00Z",
   "maturedAt": null,
+  "withholdingTaxRatePercent": 10,
   "withholdingTaxAmount": 308.22,
   "netMaturityValue": 102773.97
 }
 ```
-`netMaturityValue` (maturity value minus withholding tax) is what the wallet is actually credited at maturity — use it anywhere the UI says "you will receive".
+`netMaturityValue` (maturity value minus withholding tax) is what the wallet is actually credited at maturity — use it anywhere the UI says "you will receive". Per Femi's placement rules: show the **WHT rate %** on the offer page, the **WHT amount** on review/summary, and **both rate and amount** on the active investment details page. `withholdingTaxRatePercent: 0` means the investment predates WHT — hide the WHT lines for it.
 (Any `payoutAttempts` / `lastPayoutError` / `lastPayoutAttemptAt` fields are always `null` on customer endpoints — ignore them.)
 
 ### 4.6 Investment detail (with its transactions)
