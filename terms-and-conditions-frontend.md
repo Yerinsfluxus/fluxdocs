@@ -5,7 +5,10 @@
 
 The product requirement, in one line: **native, in-app legal screens** — like Google's — where the full text is rendered inside the app (no webview, no external link), the user must **scroll to the bottom before Accept unlocks**, and acceptance is recorded server-side as proof of consent.
 
-There are **two documents**, each versioned and accepted independently through the same endpoints: **Terms & Conditions** and the **Privacy Policy** (`type`: `"Terms"` | `"Privacy"`). Same screen component, rendered twice — typically terms first, privacy second, during signup.
+There are **three documents**, each versioned and accepted independently through the same endpoints (`type`: `"Terms"` | `"Privacy"` | `"FixedInvestmentTerms"`):
+
+- **Terms & Conditions** and **Privacy Policy** — the signup/login gate. Same screen component rendered twice: terms first, privacy second.
+- **FixedInvestmentTerms** — the Fixed Offer Investment product terms. NOT part of the login gate and NOT in the acceptance-status response; show them inside the **invest flow** (e.g. a "Product Terms" screen reachable from the offer detail / review page, same scroll UI). Recording acceptance via the same accept endpoint on the user's first investment is encouraged for evidence but optional.
 
 ---
 
